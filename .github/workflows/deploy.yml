@@ -31,7 +31,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Get the release version from the tag
         shell: bash
@@ -39,7 +39,7 @@ jobs:
 
       - name: Install Rust
         # Or @nightly if you want
-        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1.75.0 stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         # Arguments to pass in
         with:
           # Specify the toolchain (required)
@@ -47,19 +47,24 @@ jobs:
           # Make Rust compile to our target (defined in the matrix)
           targets: ${{ matrix.target }}
 
-      - name: Build
-        uses: actions-rs/cargo@844f36862e911db73fe0815f00a4a2602c279505 # v1
-        with:
-          use-cross: true
-          command: build
-          args: --verbose --release --target ${{ matrix.target }}
+      - name: Install target and cross compiler
+        shell: bash
+        run: |
+          rustup target add "${{ matrix.target }}"
+          if [ "${{ matrix.build }}" = "linux" ]; then
+            cargo install --locked cross
+          fi
 
-      - name: Build GUI version
-        uses: actions-rs/cargo@844f36862e911db73fe0815f00a4a2602c279505 # v1
-        with:
-          use-cross: true
-          command: build
-          args: --verbose --release --target ${{ matrix.target }} --features gui
+      - name: Build
+        shell: bash
+        run: |
+          if [ "${{ matrix.build }}" = "linux" ]; then
+            cross build --verbose --release --target "${{ matrix.target }}"
+            cross build --verbose --release --target "${{ matrix.target }}" --features gui
+          else
+            cargo build --verbose --release --target "${{ matrix.target }}"
+            cargo build --verbose --release --target "${{ matrix.target }}" --features gui
+          fi
 
       - name: Build archive
         shell: bash
@@ -104,7 +109,7 @@ jobs:
           fi
 
       - name: Release
-        uses: softprops/action-gh-release@72f2c25fcb47643c292f7107632f7a47c1df5cd8 # v2.3.2
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           files: |
             ${{ env.ASSET }}
